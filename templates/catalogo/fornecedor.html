@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}{{ fornecedor.nome_negocio }}{% endblock %}
+{% block content %}
+<div class="card p-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-3">
+    <div>
+      <h1 class="h3 mb-1">{{ fornecedor.rotulo }}</h1>
+      <div class="text-secondary"><i class="bi bi-geo-alt"></i> {{ fornecedor.regiao }} {% if fornecedor.telefone %}· <i class="bi bi-telephone"></i> {{ fornecedor.telefone }}{% endif %}</div>
+      <div class="mt-1">
+        {% if media %}<span class="estrelas">{{ media|estrelas }}</span> <b>{{ media|decimal_br:1 }}</b> <span class="text-secondary">({{ n_avaliacoes }} avaliaç{{ n_avaliacoes|pluralize:"ão,ões" }} verificada{{ n_avaliacoes|pluralize }})</span>
+        {% else %}<span class="selo selo-novo">novo fornecedor</span> <span class="text-secondary small">nota neutra 3,0 até a primeira avaliação</span>{% endif %}
+      </div>
+    </div>
+    {% if distancia is not None %}
+    <div class="text-end">
+      <div class="metrica"><small>Distância até sua loja</small><strong>{{ distancia }} km</strong> · {{ prazo_transporte }} dia{{ prazo_transporte|pluralize }} de transporte</div>
+      <div class="small text-secondary">{{ rota|join:" → " }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <h2 class="h5">Ofertas</h2>
+    {% for o in ofertas %}
+      <div class="card p-3 mb-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><b>{{ o.produto }}</b>
+            <div class="small text-secondary">{{ o.preco|brl }}/un · estoque {{ o.estoque }} · produção {{ o.prazo_producao_dias }} d · mínimo {{ o.pedido_minimo }}
+              {% if o.prazo_total is not None %}· <b>entrega em {{ o.prazo_total }} dia{{ o.prazo_total|pluralize }}</b>{% endif %}</div></div>
+          {% if user.perfil.is_comerciante %}
+          <form method="post" action="{% url 'pedidos:adicionar' %}" class="d-flex gap-1">{% csrf_token %}
+            <input type="hidden" name="oferta" value="{{ o.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label class="visually-hidden" for="q{{ o.pk }}">Quantidade</label>
+            <input id="q{{ o.pk }}" type="number" name="quantidade" value="{{ o.pedido_minimo }}" min="{{ o.pedido_minimo }}" max="{{ o.estoque }}" class="form-control form-control-sm" style="width:90px">
+            <button class="btn btn-success btn-sm"><i class="bi bi-cart-plus"></i> Carrinho</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}<p class="text-secondary">Sem ofertas ativas.</p>{% endfor %}
+  </div>
+  <div class="col-lg-5">
+    <h2 class="h5">Avaliações verificadas</h2>
+    {% for a in avaliacoes %}
+      <div class="card p-3 mb-2">
+        <div class="d-flex justify-content-between"><span class="estrelas">{{ a.nota|estrelas }}</span><span class="small text-secondary">{{ a.criada_em|date:"d/m/Y" }}</span></div>
+        <div class="small fw-semibold">{{ a.pedido.comerciante.nome_negocio }}</div>
+        {% if a.comentario %}<p class="mb-0 small">{{ a.comentario }}</p>{% endif %}
+      </div>
+    {% empty %}<p class="text-secondary">Ainda sem avaliações.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

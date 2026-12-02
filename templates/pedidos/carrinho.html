@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Carrinho{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-cart3"></i> Carrinho</h1>
+  <a href="{% url 'busca:buscar' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-search"></i> Continuar buscando</a>
+</div>
+{% if itens %}
+<form method="post" action="{% url 'pedidos:atualizar' %}">{% csrf_token %}
+<div class="card mb-3">
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead><tr><th>Produto</th><th>Fornecedor</th><th class="text-end">Preço/un</th><th style="width:130px">Quantidade</th><th class="text-end">Subtotal</th><th></th></tr></thead>
+    <tbody>
+    {% for i in itens %}
+      <tr>
+        <td><b>{{ i.oferta.produto }}</b>
+          <div class="small">{% if i.barato %}<span class="selo selo-grafo">mais barato</span>{% endif %} {% if i.rapido %}<span class="selo selo-grafo">mais rápido</span>{% endif %}</div>
+          {% for p in i.problemas %}<div class="small text-danger"><i class="bi bi-exclamation-triangle"></i> {{ p }}</div>{% endfor %}
+        </td>
+        <td><a href="{% url 'catalogo:fornecedor' i.oferta.fornecedor.pk %}">{{ i.oferta.fornecedor.rotulo }}</a><div class="small text-secondary">{{ i.oferta.fornecedor.regiao }}</div></td>
+        <td class="text-end">{{ i.oferta.preco|brl }}</td>
+        <td><label class="visually-hidden" for="q{{ i.oferta.pk }}">Quantidade</label>
+          <input id="q{{ i.oferta.pk }}" type="number" class="form-control form-control-sm" name="q_{{ i.oferta.pk }}" value="{{ i.quantidade }}" min="0">
+          <div class="small text-secondary">mín. {{ i.oferta.pedido_minimo }}</div></td>
+        <td class="text-end fw-semibold">{{ i.subtotal|brl }}</td>
+        <td><button name="remover" value="{{ i.oferta.pk }}" class="btn btn-sm btn-outline-danger" aria-label="Remover {{ i.oferta.produto }}"><i class="bi bi-trash"></i></button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="4" class="text-end">Total</th><th class="text-end fs-5">{{ total|brl }}</th><th></th></tr></tfoot>
+  </table>
+  </div>
+</div>
+<div class="d-flex justify-content-between">
+  <button class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Atualizar quantidades</button>
+  <a href="{% url 'pedidos:checkout' %}" class="btn btn-success btn-lg fw-semibold">Ir para o checkout <i class="bi bi-arrow-right"></i></a>
+</div>
+</form>
+{% else %}
+<div class="card p-5 text-center">
+  <i class="bi bi-cart-x fs-1 text-secondary"></i>
+  <p class="mt-2">Seu carrinho está vazio.</p>
+  <a href="{% url 'busca:buscar' %}" class="btn btn-primary mx-auto">Buscar fornecedores</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Meus pedidos{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3"><i class="bi bi-bag"></i> Meus pedidos</h1>
+{% for p in pedidos %}
+<div class="card p-3 mb-2">
+  <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
+    <div>
+      <div class="fw-bold">Pedido #{{ p.pk }} · <a href="{% url 'catalogo:fornecedor' p.fornecedor.pk %}">{{ p.fornecedor.rotulo }}</a> {% include "pedidos/_status.html" %}</div>
+      <div class="small text-secondary">{{ p.criado_em|date:"d/m/Y H:i" }} · perfil {{ p.get_perfil_usado_display }} · {{ p.distancia_km }} km
+        {% if p.status != "entregue" and p.status != "cancelado" %}· entrega prevista {{ p.entrega_prevista|date:"d/m" }} ({{ p.prazo_estimado_dias }} dias){% endif %}</div>
+      <div class="small">{% for i in p.itens.all %}{{ i.quantidade }} × {{ i.oferta.produto }} ({{ i.preco_unitario|brl }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>
+    </div>
+    <div class="text-end">
+      <div class="fw-bold fs-5">{{ p.total|brl }}</div>
+      <div class="d-flex gap-1 justify-content-end mt-1">
+        {% if p.pode_avaliar %}<a href="{% url 'pedidos:avaliar' p.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-star"></i> Avaliar</a>{% endif %}
+        {% if p.avaliacao %}<span class="estrelas" title="Sua avaliação">{{ p.avaliacao.nota|estrelas }}</span>{% endif %}
+        {% if p.status == "novo" %}
+          <form method="post" action="{% url 'pedidos:cancelar' p.pk %}" onsubmit="return confirm('Cancelar o pedido #{{ p.pk }}?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Cancelar</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'pedidos:comprar_de_novo' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-success"><i class="bi bi-arrow-repeat"></i> Comprar de novo</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="card p-5 text-center"><p>Você ainda não fez pedidos.</p><a class="btn btn-primary mx-auto" href="{% url 'busca:buscar' %}">Buscar fornecedores</a></div>
+{% endfor %}
+{% endblock %}

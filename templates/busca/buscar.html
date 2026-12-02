@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load static app %}
+{% block title %}Buscar fornecedores{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
+{% block content %}
+{% include "_alertas_reposicao.html" %}
+
+<div class="row g-3">
+  <!-- Filtros (RF05) -->
+  <aside class="col-lg-3">
+    <form method="get" class="card p-3" id="form-busca" aria-label="Filtros da busca">
+      <h1 class="h5 mb-1">Buscar fornecedores</h1>
+      <p class="small text-secondary">Diga o que precisa e seus limites.</p>
+      {% if form.non_field_errors %}<div class="alert alert-danger small">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="mb-2">
+          <label class="form-label mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <input type="hidden" name="perfil" value="{{ perfil_ativo }}" class="campo-perfil">
+      <button class="btn btn-primary w-100 mt-2 fw-semibold" id="btn-buscar"><span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span> <i class="bi bi-search" aria-hidden="true"></i> Buscar fornecedores</button>
+      <p class="small text-secondary mt-3 mb-0"><i class="bi bi-robot texto-ia" aria-hidden="true"></i> Prefere pedir em uma frase? <a href="{% url 'agente:painel' %}#conversa">Fale com o agente</a>.</p>
+    </form>
+  </aside>
+
+  <div class="col-lg-9"><div class="row g-3">
+  <!-- Ranking -->
+  <section class="col-xl-7" aria-label="Resultados">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3" role="group" aria-label="Priorizar">
+      <span class="text-secondary small">Priorizar:</span>
+      {% for chave, nome in perfis.items %}
+        <button type="button" class="chip {% if chave == "ia" %}chip-ia{% endif %} {% if chave == perfil_ativo %}ativo{% endif %} {% if ia.sugerido and chave == ia.perfil %}sugerido{% endif %}"
+                data-perfil="{{ chave }}" aria-pressed="{% if chave == perfil_ativo %}true{% else %}false{% endif %}">{% if chave == "ia" %}<i class="bi bi-stars" aria-hidden="true"></i> {% endif %}{{ nome }}</button>
+      {% endfor %}
+      {% if ia.sugerido %}
+        <span class="selo selo-ia" title="A IA analisou seus últimos {{ ia.n }} pedidos"><i class="bi bi-stars"></i> {{ perfis|get:ia.perfil }} sugerido pela IA</span>
+      {% endif %}
+    </div>
+    <div class="faixa-ia small p-2 mb-3 painel-modelo" {% if perfil_ativo != "ia" %}hidden{% endif %}>
+      <i class="bi bi-stars" aria-hidden="true"></i> <b>Personalizado (IA):</b> {{ modelo.resumo }}.
+      Ordem baseada no que você mais valoriza, aprendido com
+      {% if modelo.fonte == "loja" %}{{ modelo.n }} compras suas{% else %}as compras de outras lojas (você ainda tem poucas){% endif %}:
+      {% for nome, pct in modelo.ordem %}{{ nome }} {{ pct }}%{% if not forloop.last %} · {% endif %}{% endfor %}.
+      {% if user.is_staff %}<a href="{% url 'inteligencia:desempenho' %}" class="texto-ia">Detalhes técnicos</a>{% endif %}
+    </div>
+
+    {% if res %}
+      <p class="small text-secondary mb-2" role="status">
+        <b class="text-body">{{ res.aprovadas|length }} de {{ res.total_candidatos }}</b> fornecedor{{ res.total_candidatos|pluralize:"es" }} de {{ pedido.produto|lower }}
+        atende{{ res.aprovadas|length|pluralize:"m" }} ao seu pedido ({{ pedido.quantidade }} un, até {{ pedido.preco_max|brl }}/un, entrega em até {{ pedido.prazo_max }} dias em {{ pedido.regiao.nome }}).
+        <a href="#card-mapa" class="d-xl-none">Ver no mapa</a>
+      </p>
+
+      {% for chave, ranking in res.rankings.items %}
+      <div class="painel-ranking" data-perfil="{{ chave }}" {% if chave != perfil_ativo %}hidden{% endif %}>
+        {% for r in ranking %}{% with o=r.opcao %}
+        <article class="card card-fornecedor p-3 mb-3" aria-label="{{ r.posicao }}º: {{ o.nome }}">
+          <div class="d-flex gap-3 align-items-start">
+            <div class="posicao {% if r.posicao > 1 %}pn{% endif %}" aria-label="Posição {{ r.posicao }}">{{ r.posicao }}</div>
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap justify-content-between gap-1">
+                <div>
+                  <h2 class="h6 mb-0"><a href="{% url 'catalogo:fornecedor' o.fornecedor %}" class="text-decoration-none" style="color:#1F3A5F">{{ o.nome }}</a></h2>
+                  <div class="small text-secondary">{{ o.regiao }} ·
+                    {% if o.novo %}<span class="selo selo-novo">novo fornecedor</span> nota neutra 3,0{% else %}<span class="estrelas" aria-hidden="true">★</span> {{ o.nota|decimal_br:1 }}{% endif %}
+                  </div>
+                </div>
+              </div>
+              <div class="row g-2 mt-1 metrica">
+                <div class="col-6 col-md-3"><small>Preço</small><strong>{{ o.preco|brl }}</strong>/un</div>
+                <div class="col-6 col-md-3"><small>Entrega</small><strong>{{ o.prazo_total }} dia{{ o.prazo_total|pluralize }}</strong>
+                  <div class="small text-secondary">{{ o.prazo_producao }} produção + {{ o.prazo_transp }} transporte</div></div>
+                <div class="col-6 col-md-3"><small>Distância</small><strong>{{ o.dist|floatformat:0 }} km</strong>
+                  <div class="small"><a href="#card-mapa" class="ver-rota" data-fornecedor="{{ o.fornecedor }}">ver rota</a></div></div>
+                <div class="col-6 col-md-3"><small>Total</small><strong>{{ o.preco|mul:pedido.quantidade|brl }}</strong>
+                  <div class="small text-secondary">{{ pedido.quantidade }} un</div></div>
+              </div>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                <p class="explicacao mb-0"><i class="bi bi-stars" aria-hidden="true"></i> {{ r.explicacao }}</p>
+                <form method="post" action="{% url 'pedidos:adicionar' %}" class="d-flex gap-1">{% csrf_token %}
+                  <input type="hidden" name="oferta" value="{{ o.oferta_id }}">
+                  <input type="hidden" name="quantidade" value="{{ pedido.quantidade }}">
+                  <input type="hidden" name="perfil" value="{{ chave }}">
+                  <input type="hidden" name="preco_max" value="{{ pedido.preco_max }}">
+                  <input type="hidden" name="prazo_max" value="{{ pedido.prazo_max }}">
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button class="btn btn-success btn-sm fw-semibold"><i class="bi bi-cart-plus" aria-hidden="true"></i> Adicionar ao carrinho</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </article>
+        {% endwith %}{% empty %}
+          <div class="card p-4 text-center text-secondary"><i class="bi bi-funnel fs-3 d-block mb-1" aria-hidden="true"></i><b class="text-body">Nenhum fornecedor atende a todos os limites.</b><br>Veja abaixo o motivo de cada um e tente aumentar o preço máximo ou o prazo.</div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+
+      {% if res.excluidas or res.sem_rota %}
+      <div class="faixa-aviso p-3 mb-3">
+        <b>{{ res.n_nao_atendem }} fornecedor{{ res.n_nao_atendem|pluralize:"es" }} não atende{{ res.n_nao_atendem|pluralize:"m" }} ao pedido</b>
+        <ul class="mb-0 mt-1 small">
+          {% for o in res.excluidas %}
+            <li><a href="{% url 'catalogo:fornecedor' o.fornecedor %}">{{ o.nome }}</a> ({{ o.regiao }}): {{ o.motivos|join:"; " }} · {{ o.preco|brl }}/un · {{ o.prazo_total }} dias</li>
+          {% endfor %}
+          {% for nome in res.sem_rota %}<li>{{ nome }}: sem rota até a cidade de entrega</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <details class="small text-secondary">
+        <summary>Como a ordem é definida?</summary>
+        <p class="mt-2 mb-1">Combinamos preço, prazo de entrega, avaliação das lojas e distância. <b>Padrão</b> equilibra tudo, <b>Economia</b> dá mais peso ao preço, <b>Urgência</b> ao prazo e <b>Personalizado</b> usa o que você costuma valorizar.</p>
+        <p class="mb-0">O prazo considera a produção do fornecedor mais o transporte pela melhor rota até a sua cidade. A ordem nunca é alterada por pagamento.</p>
+      </details>
+    {% else %}
+      <div class="card p-4 text-center">
+        <i class="bi bi-search fs-1 text-primary" aria-hidden="true"></i>
+        <h2 class="h5 mt-2">Preencha os filtros e clique em "Buscar fornecedores"</h2>
+        <p class="text-secondary mb-0">Mostramos quem atende ao seu pedido, em que ordem e por quê — e quem ficou de fora, com o motivo.</p>
+        {% if ia.sugerido %}<p class="texto-ia mt-2 mb-0 small"><i class="bi bi-stars"></i> Pelo seu histórico ({{ ia.votos|get:ia.perfil }} de {{ ia.n }} pedidos), a IA vai começar no perfil {{ perfis|get:ia.perfil }}. Você pode trocar a qualquer momento.</p>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Mapa e recomendação -->
+  <aside class="col-xl-5">
+    {% if res %}
+    <div class="card p-3 mb-3" id="card-mapa" style="scroll-margin-top:1rem">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 mb-0"><i class="bi bi-map" aria-hidden="true"></i> Rota de entrega</h2>
+        <span class="small text-secondary"><span class="text-success">●</span> atende · <span class="excluido">●</span> não atende</span>
+      </div>
+      <div id="mapa" role="img" aria-label="Mapa com a rota de cada fornecedor até {{ pedido.regiao.nome }}. A lista abaixo traz as mesmas informações em texto."></div>
+      <p class="aviso-mapa text-secondary mt-1 mb-0 d-none" id="aviso-mapa" role="status"></p>
+      <ul class="list-unstyled small mt-2 mb-0" id="lista-rotas"></ul>
+    </div>
+    {{ dados_mapa|json_script:"dados-mapa" }}
+    {% endif %}
+    {% include "_lojas_parecidas.html" %}
+  </aside>
+  </div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/busca.js' %}?v=4"></script>
+{% endblock %}

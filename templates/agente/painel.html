@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load static app agente %}
+{% block title %}Agente de compras{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h1 class="h3 mb-1"><i class="bi bi-robot texto-ia" aria-hidden="true"></i> Agente de compras</h1>
+    <p class="text-secondary mb-0" style="max-width:640px">Acompanha seu estoque e seus pedidos, compara fornecedores e deixa compras prontas.
+      <b>Você decide:</b> nada é comprado ou pago sem a sua aprovação.</p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="selo {% if regras.agente_ativo %}selo-ok{% else %}selo-off{% endif %}" title="Última verificação: {{ regras.ultimo_ciclo|date:'d/m H:i'|default:'nunca' }}">
+      <i class="bi {% if regras.agente_ativo %}bi-circle-fill{% else %}bi-pause-circle{% endif %}" aria-hidden="true"></i>
+      {% if regras.agente_ativo %}Ativo{% else %}Pausado{% endif %}{% if regras.ultimo_ciclo %} · verificado às {{ regras.ultimo_ciclo|date:"H:i" }}{% endif %}
+    </span>
+    <form method="post" action="{% url 'agente:verificar' %}" class="form-carregando">{% csrf_token %}
+      <button class="btn btn-outline-primary btn-sm"><span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span> <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Verificar agora</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <section aria-labelledby="titulo-decisao">
+      <h2 class="h5 mb-3" id="titulo-decisao">Precisa da sua decisão {% if propostas %}<span class="badge rounded-pill text-bg-danger align-middle">{{ propostas|length }}</span>{% endif %}</h2>
+      {% for p in propostas %}
+        {% include "agente/_tarefa.html" %}
+      {% empty %}
+        <div class="card p-4 text-center text-secondary mb-3">
+          <i class="bi bi-check2-all fs-2 text-success" aria-hidden="true"></i>
+          <p class="mb-1 fw-semibold text-body">Tudo em dia.</p>
+          <p class="small mb-0">Quando um produto estiver perto de acabar, um pedido atrasar ou aparecer uma oferta melhor, a sugestão aparece aqui.</p>
+        </div>
+      {% endfor %}
+    </section>
+
+    {% if recentes %}
+    <section aria-labelledby="titulo-recentes" class="mb-3">
+      <h2 class="h6 text-secondary" id="titulo-recentes">Decididas recentemente</h2>
+      <ul class="list-group small">
+        {% for t in recentes %}
+        <li class="list-group-item d-flex justify-content-between gap-2">
+          <span>{{ t.titulo }}</span>
+          <span class="text-nowrap"><span class="status status-{% if t.status == 'executada' %}entregue{% elif t.status == 'descartada' %}cancelado{% else %}novo{% endif %}">{{ t.get_status_display }}</span>
+          <span class="text-secondary">{{ t.decidida_em|date:"d/m H:i" }}</span></span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="titulo-atividade" class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 mb-0" id="titulo-atividade"><i class="bi bi-journal-text" aria-hidden="true"></i> Atividade recente</h2>
+        <a href="{% url 'agente:historico' %}" class="small">Histórico completo</a>
+      </div>
+      <ul class="list-unstyled small mb-0 atividade">
+        {% for a in atividade %}
+          <li><span class="ator ator-{{ a.ator }}">{{ a.get_ator_display }}</span> {{ a.descricao }} <span class="text-secondary">· {{ a.criado_em|date:"d/m H:i" }}</span></li>
+        {% empty %}<li class="text-secondary">Nenhuma ação ainda.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <div class="col-xl-5">
+    <section class="card mb-4" id="conversa" aria-labelledby="titulo-conversa">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0" id="titulo-conversa"><i class="bi bi-chat-dots texto-ia" aria-hidden="true"></i> Converse com o agente</h2>
+        <span class="small text-secondary" title="{% if motor %}Respostas geradas por {{ motor }}, usando os dados do sistema{% else %}Modo offline: entende pedidos comuns sem internet{% endif %}">
+          {% if motor %}<i class="bi bi-cloud-check" aria-hidden="true"></i> {{ motor }}{% else %}<i class="bi bi-wifi-off" aria-hidden="true"></i> modo offline{% endif %}
+        </span>
+      </div>
+      <div class="chat-lista" id="chat-lista" role="log" aria-live="polite" aria-label="Mensagens da conversa">
+        {% for m in mensagens %}{% include "agente/_mensagem.html" %}{% empty %}
+          <div class="msg msg-agente" id="chat-boas-vindas"><div class="balao"><p class="mb-1">Olá! Posso ver seu estoque, comparar fornecedores, preparar compras e avisar atrasos. Experimente uma das perguntas abaixo.</p></div></div>
+        {% endfor %}
+      </div>
+      <div class="card-body border-top pt-2">
+        <div class="d-flex flex-wrap gap-1 mb-2" aria-label="Sugestões de perguntas">
+          {% for s in sugestoes %}<button type="button" class="btn btn-sm btn-outline-secondary acao-chat" data-mensagem="{{ s }}">{{ s }}</button>{% endfor %}
+        </div>
+        <form method="post" action="{% url 'agente:mensagem' %}" id="form-chat">{% csrf_token %}
+          <label for="campo-chat" class="visually-hidden">Mensagem para o agente</label>
+          <div class="input-group">
+            <textarea class="form-control" id="campo-chat" name="texto" rows="1" maxlength="800" required
+                      placeholder="Ex.: Compare 100 camisetas até R$ 20 em 5 dias"></textarea>
+            <button class="btn btn-ia" id="btn-enviar"><span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span><i class="bi bi-send" aria-hidden="true"></i><span class="visually-hidden">Enviar</span></button>
+          </div>
+          <div class="form-text">Enter envia · Shift+Enter quebra a linha.</div>
+        </form>
+        {% if mensagens %}<form method="post" action="{% url 'agente:limpar_conversa' %}" class="text-end">{% csrf_token %}<button class="btn btn-link btn-sm text-secondary p-0">Limpar conversa</button></form>{% endif %}
+      </div>
+    </section>
+
+    <section class="card p-3 mb-4" aria-labelledby="titulo-estoque">
+      <h2 class="h6" id="titulo-estoque"><i class="bi bi-boxes" aria-hidden="true"></i> Estoque atual</h2>
+      {% if estoque %}
+      <table class="table table-sm small mb-2">
+        <thead><tr><th scope="col">Produto</th><th scope="col">Estoque</th><th scope="col">Acaba em</th></tr></thead>
+        <tbody>{% for e in estoque %}<tr>
+          <td>{{ e.produto }}</td>
+          <td>~{{ e.estoque }} un <div class="text-secondary">{{ e.fonte }}</div></td>
+          <td class="{% if e.dias_restantes <= 7 %}text-danger fw-semibold{% endif %}">{{ e.dias_restantes }} dia{{ e.dias_restantes|pluralize }} <div class="text-secondary fw-normal">{{ e.acaba_em|date:"d/m" }}</div></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="small text-secondary">A estimativa aparece depois de 3 compras do mesmo produto. Você também pode informar a contagem abaixo.</p>{% endif %}
+      <details>
+        <summary class="small">Informar contagem real</summary>
+        <form method="post" action="{% url 'agente:estoque' %}" class="row g-2 mt-1">{% csrf_token %}
+          <div class="col-7"><label class="form-label small" for="{{ estoque_form.produto.id_for_label }}">Produto</label>{{ estoque_form.produto }}</div>
+          <div class="col-5"><label class="form-label small" for="{{ estoque_form.quantidade.id_for_label }}">Unidades hoje</label>{{ estoque_form.quantidade }}</div>
+          <div class="col-12"><button class="btn btn-sm btn-primary">Salvar e recalcular</button></div>
+        </form>
+      </details>
+    </section>
+
+    <section class="card p-3" id="regras" aria-labelledby="titulo-regras">
+      <h2 class="h6" id="titulo-regras"><i class="bi bi-sliders" aria-hidden="true"></i> Suas regras</h2>
+      <p class="small text-secondary mb-2">Limites que o agente nunca ultrapassa. Ele também aprende suas preferências com as compras, mas estas regras sempre vencem.</p>
+      {% if resumo_regras %}<ul class="small mb-2">{% for r in resumo_regras %}<li>{{ r }}</li>{% endfor %}</ul>
+      {% else %}<p class="small">Nenhuma regra definida.</p>{% endif %}
+      <details>
+        <summary class="small">Editar regras</summary>
+        <form method="post" action="{% url 'agente:regras' %}" class="mt-2">{% csrf_token %}
+          <div class="form-check form-switch mb-2">{{ regras_form.agente_ativo }}<label class="form-check-label" for="{{ regras_form.agente_ativo.id_for_label }}">Criar sugestões automaticamente</label></div>
+          <div class="row g-2">
+            {% for f in regras_form %}{% if f.name != "agente_ativo" and f.name != "priorizar_regiao" and f.name != "fornecedores_bloqueados" %}
+            <div class="col-sm-6"><label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}</div>
+            {% endif %}{% endfor %}
+          </div>
+          <div class="form-check mt-2">{{ regras_form.priorizar_regiao }}<label class="form-check-label small" for="{{ regras_form.priorizar_regiao.id_for_label }}">Priorizar fornecedores mais próximos</label></div>
+          <fieldset class="mt-2"><legend class="form-label small mb-1">Fornecedores que não quero usar</legend>
+            <div class="lista-bloqueio small">{% for cb in regras_form.fornecedores_bloqueados %}<div class="form-check">{{ cb.tag }}<label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label></div>{% endfor %}</div>
+          </fieldset>
+          <button class="btn btn-primary btn-sm mt-2">Salvar regras</button>
+        </form>
+      </details>
+      <hr>
+      <h3 class="h6 small fw-bold">Preço máximo por produto</h3>
+      {% for rp in regras_produto %}
+        <div class="d-flex justify-content-between align-items-center small py-1">
+          <span>{{ rp.produto }}: até {{ rp.preco_max|brl }}</span>
+          <form method="post" action="{% url 'agente:remover_regra_produto' rp.pk %}">{% csrf_token %}<button class="btn btn-link btn-sm text-danger p-0" aria-label="Remover limite de {{ rp.produto }}">remover</button></form>
+        </div>
+      {% endfor %}
+      <form method="post" action="{% url 'agente:regra_produto' %}" class="row g-2 mt-1 align-items-end">{% csrf_token %}
+        <div class="col-6"><label class="form-label small" for="{{ regra_produto_form.produto.id_for_label }}">Produto</label>{{ regra_produto_form.produto }}</div>
+        <div class="col-4"><label class="form-label small" for="{{ regra_produto_form.preco_max.id_for_label }}">Até R$/un</label>{{ regra_produto_form.preco_max }}</div>
+        <div class="col-2"><button class="btn btn-sm btn-outline-primary w-100" aria-label="Adicionar limite">+</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/agente.js' %}?v=4"></script>{% endblock %}

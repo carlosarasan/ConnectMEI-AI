@@ -1,0 +1,100 @@
+{% load app agente %}
+{% with t=p.t %}
+<article class="card tarefa tarefa-{{ t.tipo }} mb-3" id="tarefa-{{ t.pk }}" aria-labelledby="tt-{{ t.pk }}">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1 small">
+      <span class="tarefa-icone" aria-hidden="true"><i class="bi {% if t.tipo == 'reposicao' %}bi-box-seam{% elif t.tipo == 'atraso' %}bi-truck{% elif t.tipo == 'economia' %}bi-piggy-bank{% else %}bi-chat-dots{% endif %}"></i></span>
+      <span class="fw-semibold text-secondary">{{ t.get_tipo_display }}</span>
+      {% if t.prioridade == 1 and t.status == "proposta" or t.tipo == "atraso" %}<span class="badge text-bg-danger">Urgente</span>{% endif %}
+      {% if t.status == "aprovada" %}<span class="badge text-bg-success">Aprovada · falta pagar</span>{% endif %}
+      <span class="text-secondary ms-auto" title="{{ t.criada_em|date:'d/m/Y H:i' }}">{{ t.criada_em|quando }}</span>
+    </div>
+    <h3 class="h5 mb-1" id="tt-{{ t.pk }}">{{ t.titulo }}</h3>
+    <p class="mb-2">{{ t.resumo }}</p>
+
+    {% if p.itens and t.status == "proposta" %}
+    <form method="post" action="{% url 'agente:aprovar' t.pk %}" class="form-aprovar" novalidate>{% csrf_token %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <caption class="visually-hidden">Itens da sugestão</caption>
+          <thead><tr><th scope="col">Produto</th><th scope="col">Fornecedor</th><th scope="col" style="width:120px">Quantidade</th><th scope="col" class="text-end">Preço</th><th scope="col">Entrega</th><th scope="col" class="text-end">Total</th></tr></thead>
+          <tbody>
+          {% for it in p.itens %}
+            <tr>
+              <td>{{ it.produto }}</td>
+              <td>{{ it.fornecedor }}<div class="small text-secondary">{{ it.regiao }} · ★ {{ it.nota|decimal_br:1 }}</div></td>
+              <td>
+                <label class="visually-hidden" for="q-{{ t.pk }}-{{ forloop.counter0 }}">Quantidade de {{ it.produto }}</label>
+                <input type="number" class="form-control form-control-sm campo-qtd" id="q-{{ t.pk }}-{{ forloop.counter0 }}"
+                       name="q_{{ forloop.counter0 }}" value="{{ it.quantidade }}" min="{{ it.pedido_minimo }}" max="{{ it.estoque }}"
+                       step="1" data-preco="{{ it.preco|stringformat:'s' }}" aria-describedby="qh-{{ t.pk }}-{{ forloop.counter0 }}" readonly>
+                <div class="form-text small" id="qh-{{ t.pk }}-{{ forloop.counter0 }}">mín. {{ it.pedido_minimo }} · disp. {{ it.estoque }}</div>
+              </td>
+              <td class="text-end">{{ it.preco|brl }}</td>
+              <td>{{ it.prazo }} dia{{ it.prazo|pluralize }}</td>
+              <td class="text-end fw-semibold" data-total-item>{{ it.total|brl }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot><tr><th colspan="5" class="text-end">Total</th><th class="text-end fs-5" data-total-tarefa>{{ p.total|brl }}</th></tr></tfoot>
+        </table>
+      </div>
+      {% if t.dados.verificacoes %}
+      <p class="small mb-2" aria-label="Regras verificadas">
+        <span class="text-secondary">Dentro das suas regras:</span>
+        {% for v in t.dados.verificacoes %}<span class="selo selo-ok"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ v }}</span> {% endfor %}
+      </p>
+      {% endif %}
+      <div class="alert alert-danger py-2 small d-none erro-qtd" role="alert"></div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button class="btn btn-success fw-semibold"><i class="bi bi-check2-circle" aria-hidden="true"></i> Aprovar pedido</button>
+        <button type="button" class="btn btn-outline-primary btn-alterar"><i class="bi bi-pencil" aria-hidden="true"></i> Alterar quantidade</button>
+        <button type="submit" form="descartar-{{ t.pk }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar sugestão</button>
+        <span class="small text-secondary"><i class="bi bi-shield-check" aria-hidden="true"></i> Aprovar coloca no carrinho; você confirma o pagamento em seguida.</span>
+      </div>
+    </form>
+    <form method="post" action="{% url 'agente:descartar' t.pk %}" id="descartar-{{ t.pk }}">{% csrf_token %}</form>
+
+    {% elif t.status == "aprovada" %}
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <a href="{% url 'pedidos:checkout' %}" class="btn btn-success fw-semibold"><i class="bi bi-credit-card" aria-hidden="true"></i> Confirmar pagamento</a>
+        <a href="{% url 'pedidos:carrinho' %}" class="btn btn-outline-primary">Ver carrinho</a>
+        <form method="post" action="{% url 'agente:descartar' t.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary">Desistir</button></form>
+      </div>
+
+    {% elif t.tipo == "atraso" %}
+      <div class="d-flex flex-wrap gap-2">
+        {% if t.dados.telefone %}<a class="btn btn-primary" href="tel:{{ t.dados.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}"><i class="bi bi-telephone" aria-hidden="true"></i> Ligar {{ t.dados.telefone }}</a>{% endif %}
+        <a class="btn btn-outline-primary" href="{% url 'pedidos:meus' %}">Ver meus pedidos</a>
+        <form method="post" action="{% url 'agente:descartar' t.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary">Dispensar aviso</button></form>
+      </div>
+    {% else %}
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'busca:buscar' %}{% if t.dados.produto_id %}?produto={{ t.dados.produto_id }}{% endif %}">Buscar manualmente</a>
+        <a class="btn btn-outline-primary" href="#regras">Revisar minhas regras</a>
+        <form method="post" action="{% url 'agente:descartar' t.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary">Dispensar</button></form>
+      </div>
+    {% endif %}
+
+    <details class="mt-3 detalhe-agente">
+      <summary>Por que estou sugerindo isto?</summary>
+      <ol class="passos mt-2 mb-0">
+        {% for ps in t.passos %}<li class="{% if not ps.ok %}passo-alerta{% endif %}"><b>{{ ps.titulo }}.</b> {{ ps.detalhe }}</li>{% endfor %}
+      </ol>
+    </details>
+    {% if t.dados.alternativas %}
+    <details class="mt-2 detalhe-agente">
+      <summary>{% if t.tipo == "atraso" %}Alternativas, se precisar comprar de novo{% else %}Outras opções avaliadas{% endif %} ({{ t.dados.alternativas|length }})</summary>
+      <div class="table-responsive mt-2"><table class="table table-sm small mb-0">
+        <thead><tr><th scope="col">Fornecedor</th><th scope="col" class="text-end">Preço</th><th scope="col">Entrega</th><th scope="col">Avaliação</th><th scope="col">Situação</th></tr></thead>
+        <tbody>{% for a in t.dados.alternativas %}<tr>
+          <td>{{ a.fornecedor }}</td><td class="text-end">{{ a.preco|brl }}</td><td>{{ a.prazo }} dias</td>
+          <td>{% if a.novo %}novo{% else %}★ {{ a.nota|decimal_br:1 }}{% endif %}</td>
+          <td>{% if a.motivos %}<span class="excluido"><i class="bi bi-x-circle" aria-hidden="true"></i> {{ a.motivos|join:"; " }}</span>{% else %}<span class="text-success"><i class="bi bi-check-circle" aria-hidden="true"></i> atende às regras</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+  </div>
+</article>
+{% endwith %}

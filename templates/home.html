@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Início{% endblock %}
+{% block content %}
+<section class="hero p-4 p-md-5 mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-7">
+      <span class="selo selo-ia mb-3">Compras inteligentes para pequenos negócios</span>
+      <h1 class="display-5 fw-bold mt-2">Encontre o fornecedor certo para a sua loja.</h1>
+      <p class="lead opacity-75">O ConnectMEI AI conecta lojas a fornecedores da região: compara preço, prazo real de entrega e avaliações,
+        aprende o seu jeito de comprar e tem um agente que avisa quando é hora de repor o estoque — e só compra com a sua aprovação.</p>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        {% if user.is_authenticated %}
+          <a href="{% url 'contas:inicio' %}" class="btn btn-light btn-lg fw-semibold">Ir para o meu painel</a>
+        {% else %}
+          <a href="{% url 'contas:cadastro' %}?tipo=comerciante" class="btn btn-light btn-lg fw-semibold"><i class="bi bi-shop"></i> Sou comerciante</a>
+          <a href="{% url 'contas:cadastro' %}?tipo=fornecedor" class="btn btn-outline-light btn-lg fw-semibold"><i class="bi bi-truck"></i> Sou fornecedor</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="row g-2 text-center">
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.fornecedores }}</div><small>fornecedores</small></div></div>
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.lojas }}</div><small>lojas</small></div></div>
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.regioes }}</div><small>cidades</small></div></div>
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.produtos }}</div><small>produtos</small></div></div>
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.ofertas }}</div><small>ofertas</small></div></div>
+        <div class="col-4"><div class="bg-white bg-opacity-10 rounded-3 p-3"><div class="fs-3 fw-bold">{{ stats.pedidos }}</div><small>pedidos</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="como-funciona" class="mb-4">
+  <h2 class="h3 mb-3">Como funciona</h2>
+  <div class="row g-3">
+    <div class="col-md-6 col-lg-3"><div class="card h-100 p-3"><span class="passo-num mb-2">1</span><h3 class="h6">Diga o que precisa</h3><p class="mb-0 text-secondary">Produto, quantidade, preço máximo, prazo e cidade de entrega — ou peça ao agente em linguagem natural.</p></div></div>
+    <div class="col-md-6 col-lg-3"><div class="card h-100 p-3"><span class="passo-num mb-2">2</span><h3 class="h6">Encontramos quem atende</h3><p class="mb-0 text-secondary">Todos os fornecedores do produto, com a melhor rota até a sua cidade e o prazo real de entrega.</p></div></div>
+    <div class="col-md-6 col-lg-3"><div class="card h-100 p-3"><span class="passo-num mb-2">3</span><h3 class="h6">Ranking explicado</h3><p class="mb-0 text-secondary">Priorize <b>preço</b>, <b>prazo</b> ou o equilíbrio. Cada posição vem com o "por quê", e cada fornecedor descartado com o motivo.</p></div></div>
+    <div class="col-md-6 col-lg-3"><div class="card h-100 p-3 card-ia"><span class="passo-num mb-2" style="background:#8E44AD">4</span><h3 class="h6 texto-ia">Agente de compras</h3><p class="mb-0 text-secondary">Prevê a reposição, respeita as suas regras, prepara a compra e espera a sua aprovação.</p></div></div>
+  </div>
+</section>
+
+<section class="row g-3">
+  <div class="col-lg-6"><div class="card p-4 h-100">
+    <h2 class="h5"><i class="bi bi-shop text-primary"></i> Para comerciantes</h2>
+    <ul class="mb-0"><li>Compare fornecedores por preço, prazo real e nota verificada</li><li>Carrinho, checkout simulado e acompanhamento do pedido</li><li>Alertas de reposição antes de o estoque acabar</li></ul>
+  </div></div>
+  <div class="col-lg-6"><div class="card p-4 h-100">
+    <h2 class="h5"><i class="bi bi-truck text-success"></i> Para fornecedores</h2>
+    <ul class="mb-0"><li>Cadastre ofertas com preço, estoque, prazo e pedido mínimo</li><li>Confirme, envie e entregue pedidos — o estoque baixa sozinho</li><li>Painel com vendas por mês, nota média e mais vendidos</li></ul>
+  </div></div>
+</section>
+<p class="text-secondary small mt-4"><i class="bi bi-shield-check"></i> Transparência: o ranking nunca é alterado por pagamento.</p>
+{% endblock %}

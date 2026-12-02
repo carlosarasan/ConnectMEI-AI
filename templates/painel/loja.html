@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Início{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 mb-0">Olá, {{ user.perfil.nome_negocio }}</h1>
+    <span class="text-secondary"><i class="bi bi-geo-alt"></i> {{ user.perfil.regiao }}</span>
+  </div>
+  <a href="{% url 'busca:buscar' %}" class="btn btn-primary btn-lg fw-semibold"><i class="bi bi-search"></i> Buscar fornecedores</a>
+</div>
+
+<section class="card card-agente p-3 mb-3" aria-labelledby="titulo-agente">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h5 mb-0 texto-ia" id="titulo-agente"><i class="bi bi-robot" aria-hidden="true"></i> Agente de compras</h2>
+    <a href="{% url 'agente:painel' %}" class="btn btn-ia btn-sm fw-semibold">{% if agente_tarefas %}Revisar {{ agente_tarefas|length }} sugest{{ agente_tarefas|length|pluralize:"ão,ões" }}{% else %}Abrir o agente{% endif %}</a>
+  </div>
+  {% if agente_tarefas %}
+  <ul class="list-unstyled mb-0 mt-2">
+    {% for t in agente_tarefas %}<li class="py-1"><i class="bi {% if t.tipo == 'atraso' %}bi-truck text-danger{% elif t.tipo == 'economia' %}bi-piggy-bank text-success{% else %}bi-box-seam texto-ia{% endif %}" aria-hidden="true"></i>
+      <a href="{% url 'agente:painel' %}#tarefa-{{ t.pk }}" class="fw-semibold">{{ t.titulo }}</a> <span class="small text-secondary">— {{ t.resumo|truncatechars:110 }}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="small text-secondary mb-0 mt-1">Nenhuma decisão pendente. O agente acompanha seu estoque e seus pedidos e avisa aqui quando algo precisar de você.</p>
+  {% endif %}
+</section>
+
+<div id="alertas">
+  {% include "_alertas_reposicao.html" %}
+  {% if not alertas %}<div class="card p-3 mb-3 small text-secondary"><i class="bi bi-bell"></i> Nenhum alerta de reposição no momento. O sistema avisa quando um produto comprado 3 ou mais vezes estiver perto de acabar.</div>{% endif %}
+</div>
+{% if a_avaliar %}<div class="alert alert-info"><i class="bi bi-star"></i> Você tem {{ a_avaliar }} pedido{{ a_avaliar|pluralize }} entregue{{ a_avaliar|pluralize }} para avaliar. <a href="{% url 'pedidos:meus' %}">Avaliar agora</a></div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">Últimos pedidos</h2><a href="{% url 'pedidos:meus' %}" class="small">ver todos</a></div>
+      {% for p in pedidos %}
+        <div class="d-flex justify-content-between py-2 {% if not forloop.last %}border-bottom{% endif %}">
+          <div><b>#{{ p.pk }}</b> {{ p.fornecedor.rotulo }} {% include "pedidos/_status.html" %}
+            <div class="small text-secondary">{{ p.criado_em|date:"d/m/Y" }} · {% for i in p.itens.all %}{{ i.quantidade }} × {{ i.oferta.produto }}{% if not forloop.last %}, {% endif %}{% endfor %}</div></div>
+          <div class="fw-semibold">{{ p.total|brl }}</div>
+        </div>
+      {% empty %}<p class="text-secondary mb-0">Nenhum pedido ainda.</p>{% endfor %}
+    </div>
+    {% if previsoes %}
+    <div class="card card-ia p-3">
+      <h2 class="h6 card-title"><i class="bi bi-calendar-check"></i> Previsões de reposição (IA)</h2>
+      <div class="table-responsive"><table class="table table-sm mb-0 small">
+        <thead><tr><th>Produto</th><th>Compras</th><th>Consumo</th><th>Estoque acaba</th><th>Confiança</th><th>Pedir até</th><th>Sugestão</th></tr></thead>
+        <tbody>{% for p in previsoes %}<tr><td>{{ p.produto }}</td><td>{{ p.datas|length }}</td><td>{{ p.taxa|decimal_br:1 }} un/dia</td><td>{{ p.prevista|date:"d/m/Y" }} <span class="text-secondary">± {{ p.desvio|floatformat:0 }} d</span></td><td class="confianca-{{ p.confianca }} fw-semibold">{{ p.confianca }}</td><td class="fw-semibold">{{ p.pedir_ate|date:"d/m/Y" }}</td><td>{{ p.quantidade_sugerida }} un</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-4">
+    <div class="card card-ia p-3 mb-3">
+      <h2 class="h6 card-title"><i class="bi bi-stars"></i> Seu perfil de compra (IA)</h2>
+      {% if ia.sugerido %}
+        <p class="mb-1">A IA identificou o perfil <b class="texto-ia">{{ nomes_perfis|get:ia.perfil }}</b>.</p>
+        <p class="small text-secondary mb-2">Em {{ ia.votos|get:ia.perfil }} dos seus últimos {{ ia.n }} pedidos você escolheu {% if ia.perfil == "economia" %}a oferta mais barata{% elif ia.perfil == "urgencia" %}a oferta mais rápida{% else %}um equilíbrio entre preço e prazo{% endif %}. A busca já começa nesse perfil — você pode trocar.</p>
+      {% elif ia.n < 3 %}
+        <p class="small mb-0">Ainda aprendendo: são necessários pelo menos 3 pedidos (você tem {{ ia.n }}). Até lá, a busca usa o perfil Padrão.</p>
+      {% else %}
+        <p class="small mb-0">Seus últimos pedidos não mostram uma preferência de 60% ou mais; a busca usa o perfil Padrão.</p>
+      {% endif %}
+      {% if ia.n %}<div class="small mt-2">{% for k, v in ia.votos.items %}<span class="selo selo-ia me-1">{{ nomes_perfis|get:k }}: {{ v }}</span>{% endfor %}</div>{% endif %}
+      <hr class="my-2">
+      <div class="small"><b class="texto-ia"><i class="bi bi-stars" aria-hidden="true"></i> O que você mais valoriza</b>
+        {% for nome, pct in modelo.ordem %}<div class="d-flex align-items-center gap-2 metrica-ia"><span style="width:70px">{{ nome }}</span><div class="barra-score flex-grow-1"><div style="width: {{ pct }}%"></div></div><span style="width:34px" class="text-end">{{ pct }}%</span></div>{% endfor %}
+        <div class="text-secondary mt-1">{% if modelo.fonte == "loja" %}Aprendido com {{ modelo.n }} compras suas.{% else %}Você tem poucas compras: usando o padrão de todas as lojas.{% endif %} Use o perfil "Personalizado (IA)" na busca.</div>
+      </div>
+    </div>
+    {% include "_lojas_parecidas.html" %}
+  </div>
+</div>
+{% endblock %}

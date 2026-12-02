@@ -1,0 +1,85 @@
+{% load static %}<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ConnectMEI AI{% endblock %} · Marketplace Inteligente de Fornecedores</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='25' cy='30' r='14' fill='%232E6DA4'/><circle cx='75' cy='30' r='14' fill='%233A8F5C'/><circle cx='50' cy='78' r='14' fill='%238E44AD'/><path d='M25 30L75 30L50 78Z' stroke='%231F3A5F' stroke-width='6' fill='none'/></svg>">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/icons/bootstrap-icons.min.css' %}">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
+</head>
+<body class="d-flex flex-column min-vh-100">
+<nav class="navbar navbar-expand-lg navbar-dark navbar-app">
+  <div class="container-xl">
+    <a class="navbar-brand" href="{% if user.is_authenticated %}{% url 'contas:inicio' %}{% else %}{% url 'home' %}{% endif %}">
+      <span class="logo" aria-hidden="true"><i class="bi bi-shop"></i></span>ConnectMEI <span style="color:#d7b8ec">AI</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="menu">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+      {% if user.is_authenticated %}
+        {% with p=user.perfil %}
+        {% if p.is_comerciante %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'painel:loja' %}"><i class="bi bi-house"></i> Início</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'agente:painel' %}"><i class="bi bi-robot"></i> Agente{% if agente_qtd %} <span class="badge rounded-pill" style="background:#efe1f6;color:#8E44AD" aria-label="{{ agente_qtd }} sugestões aguardando">{{ agente_qtd }}</span>{% endif %}</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'busca:buscar' %}"><i class="bi bi-search"></i> Buscar</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'pedidos:meus' %}"><i class="bi bi-bag"></i> Meus pedidos</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'painel:loja' %}#alertas"><i class="bi bi-bell"></i> Alertas <span class="badge rounded-pill {% if alertas_qtd %}text-bg-light text-dark{% else %}bg-secondary{% endif %}" style="{% if alertas_qtd %}background:#efe1f6!important;color:#8E44AD!important{% endif %}">{{ alertas_qtd }}</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'pedidos:carrinho' %}"><i class="bi bi-cart3"></i> Carrinho <span class="badge rounded-pill bg-success">{{ carrinho_qtd }}</span></a></li>
+        {% elif p.is_fornecedor %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'painel:fornecedor' %}"><i class="bi bi-speedometer2"></i> Painel</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'catalogo:ofertas' %}"><i class="bi bi-box-seam"></i> Minhas ofertas</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'pedidos:recebidos' %}"><i class="bi bi-inbox"></i> Pedidos recebidos {% if pedidos_novos_qtd %}<span class="badge rounded-pill bg-warning text-dark">{{ pedidos_novos_qtd }}</span>{% endif %}</a></li>
+        {% endif %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle"></i> {% if p %}{{ p.nome_negocio }}{% else %}{{ user.username }}{% endif %}
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              {% if p %}<li><a class="dropdown-item" href="{% url 'contas:perfil' %}">Meu perfil</a></li>{% endif %}
+              {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}">Administração</a></li>
+              <li><a class="dropdown-item" href="{% url 'inteligencia:desempenho' %}">Desempenho da IA (técnico)</a></li>
+              <li><a class="dropdown-item" href="{% url 'grafo:visualizar' %}">Rede de dados (técnico)</a></li>{% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li><form method="post" action="{% url 'contas:logout' %}">{% csrf_token %}<button class="dropdown-item">Sair</button></form></li>
+            </ul>
+          </li>
+        {% endwith %}
+      {% else %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#como-funciona">Como funciona</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'contas:login' %}">Entrar</a></li>
+        <li class="nav-item"><a class="btn btn-light btn-sm ms-lg-2" href="{% url 'contas:cadastro' %}">Criar conta</a></li>
+      {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<a class="visually-hidden-focusable btn btn-light position-absolute m-2" href="#conteudo">Pular para o conteúdo</a>
+<main class="container-xl py-4 flex-grow-1" id="conteudo" tabindex="-1">
+  {% for m in messages %}
+    <div class="alert alert-{{ m.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ m }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="rodape border-top bg-white py-3">
+  <div class="container-xl d-flex flex-wrap justify-content-between gap-2">
+    <span>ConnectMEI AI · Marketplace Inteligente de Fornecedores</span>
+    <span>
+      <span class="legenda-cor" style="background:#8E44AD"></span>sugestões da IA ·
+      <span class="legenda-cor" style="background:#2E6DA4"></span>informações ·
+      <span class="legenda-cor" style="background:#3A8F5C"></span>ações de compra
+    </span>
+  </div>
+</footer>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

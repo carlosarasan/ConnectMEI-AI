@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Histórico do agente{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'agente:painel' %}">Agente de compras</a></li><li class="breadcrumb-item active" aria-current="page">Histórico</li></ol></nav>
+<h1 class="h3">Histórico de ações</h1>
+<p class="text-secondary">Tudo o que o agente consultou e sugeriu, e tudo o que você decidiu. Este registro não pode ser editado.</p>
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+  <a href="?{% if consultas %}consultas=1{% endif %}" class="chip {% if not ator %}ativo{% endif %} text-decoration-none">Todos</a>
+  {% for v, n in atores %}<a href="?ator={{ v }}{% if consultas %}&consultas=1{% endif %}" class="chip {% if ator == v %}ativo{% endif %} text-decoration-none">{{ n }}</a>{% endfor %}
+  <a href="?{% if ator %}ator={{ ator }}&{% endif %}consultas={% if consultas %}0{% else %}1{% endif %}" class="small ms-2">{% if consultas %}Ocultar consultas internas{% else %}Mostrar também as consultas internas{% endif %}</a>
+</div>
+<div class="card">
+  <div class="table-responsive"><table class="table mb-0 small align-middle">
+    <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O que aconteceu</th></tr></thead>
+    <tbody>
+    {% for a in pagina %}
+      <tr><td class="text-nowrap">{{ a.criado_em|date:"d/m/Y H:i" }}</td><td><span class="ator ator-{{ a.ator }}">{{ a.get_ator_display }}</span></td>
+        <td>{{ a.descricao }}{% if a.tarefa %} <span class="text-secondary">· {{ a.tarefa.get_status_display|lower }}</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3" class="text-secondary p-4 text-center">Nada registrado ainda.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% if pagina.has_other_pages %}
+<nav class="mt-3" aria-label="Páginas"><ul class="pagination pagination-sm">
+  {% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?p={{ pagina.previous_page_number }}{% if ator %}&ator={{ ator }}{% endif %}{% if consultas %}&consultas=1{% endif %}">Anterior</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+  {% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?p={{ pagina.next_page_number }}{% if ator %}&ator={{ ator }}{% endif %}{% if consultas %}&consultas=1{% endif %}">Próxima</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

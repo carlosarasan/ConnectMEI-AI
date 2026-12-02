@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Visualizar grafo{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0"><i class="bi bi-share"></i> Visualizar grafo</h1>
+    <p class="text-secondary mb-0">Grafo 4-partido do sistema: {{ n_vertices }} vértices e {{ n_arestas }} arestas, montado a partir do banco.</p>
+  </div>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label for="produto" class="form-label mb-0">Filtrar por produto</label>
+    <select id="produto" name="produto" class="form-select form-select-sm" style="width:220px">
+      <option value="">Grafo completo</option>
+      {% for p in produtos %}<option value="{{ p.pk }}" {% if produto_sel == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="row g-3">
+  <div class="col-lg-9"><div id="rede" role="img" aria-label="Grafo interativo do marketplace"></div></div>
+  <div class="col-lg-3">
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Vértices (partes)</h2>
+      {% for nome, cor, n in legenda %}<div class="d-flex justify-content-between small py-1"><span><span class="legenda-cor" style="background:{{ cor }}"></span>{{ nome }}</span><b>{{ n }}</b></div>{% endfor %}
+    </div>
+    <div class="card p-3 mb-3">
+      <h2 class="h6">Arestas</h2>
+      {% for nome, n in arestas %}<div class="d-flex justify-content-between small py-1"><span>{{ nome }}</span><b>{{ n }}</b></div>{% endfor %}
+      <p class="small text-secondary mt-2 mb-0"><span style="color:#2E6DA4">━</span> oferece (preço) · <span style="color:#1F3A5F">━</span> ligada a (km, peso do Dijkstra) · <span style="color:#8E44AD">╍</span> comprou de · <span style="color:#9fb0c3">┈</span> localizado em</p>
+    </div>
+    <div class="card p-3 small text-secondary">
+      <b class="titulo">Como ler</b>
+      A busca parte do vértice <b>Produto</b> (BFS de profundidade 1) para achar os <b>Fornecedores</b>, segue a aresta <i>localizado em</i> até a <b>Região</b> e roda o <b>Dijkstra</b> nas arestas <i>ligada a</i>. As arestas <i>comprou de</i> alimentam a IA.
+      Arraste os vértices; passe o mouse para ver detalhes.
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/vis/vis-network.min.js' %}"></script>
+<script>
+(async function () {
+  const sel = document.getElementById("produto");
+  sel.addEventListener("change", () => sel.form.submit());
+  const resp = await fetch("{% url 'grafo:dados' %}?produto=" + encodeURIComponent(sel.value));
+  const dados = await resp.json();
+  const tituloTexto = (t) => { const d = document.createElement("div"); d.textContent = t; return d; };
+  dados.nodes.forEach((n) => { n.title = tituloTexto(n.title); n.size = n.group === "regiao" ? 14 : n.group === "produto" ? 18 : 16; });
+  dados.edges.forEach((e) => { e.title = tituloTexto(e.title); e.font = { size: 10, color: "#1F3A5F", strokeWidth: 3 }; });
+  new vis.Network(document.getElementById("rede"),
+    { nodes: new vis.DataSet(dados.nodes), edges: new vis.DataSet(dados.edges) },
+    {
+      nodes: { borderWidth: 2, font: { size: 13, face: "system-ui" } },
+      edges: { smooth: { type: "continuous" } },
+      physics: { solver: "forceAtlas2Based", forceAtlas2Based: { gravitationalConstant: -60, springLength: 110 }, stabilization: { iterations: 250 } },
+      interaction: { hover: true, tooltipDelay: 120 },
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Checkout</h1>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" class="card p-4">{% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.endereco_entrega.id_for_label }}">{{ form.endereco_entrega.label }}</label>
+        {{ form.endereco_entrega }}
+        {% for e in form.endereco_entrega.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <fieldset class="mb-3">
+        <legend class="form-label">Forma de pagamento</legend>
+        {% for radio in form.pagamento %}
+          <div class="form-check">{{ radio.tag }} <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+        {% endfor %}
+      </fieldset>
+      <div class="faixa-aviso p-2 small mb-3"><i class="bi bi-info-circle"></i> Pagamento <b>simulado</b>: nenhuma cobrança real é feita e nenhum dado bancário é solicitado.</div>
+      <button class="btn btn-success btn-lg fw-semibold w-100"><i class="bi bi-lock"></i> Confirmar pedido · {{ total|brl }}</button>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h2 class="h6">Resumo</h2>
+      {% regroup itens by oferta.fornecedor as grupos %}
+      {% for g in grupos %}
+        <div class="border-bottom py-2">
+          <div class="fw-semibold">{{ g.grouper.rotulo }} <span class="small text-secondary">· {{ g.grouper.regiao }}</span></div>
+          {% for i in g.list %}
+            <div class="d-flex justify-content-between small"><span>{{ i.quantidade }} × {{ i.oferta.produto }}</span><span>{{ i.subtotal|brl }}</span></div>
+            {% for p in i.problemas %}<div class="small text-danger">{{ p }}</div>{% endfor %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+      <div class="d-flex justify-content-between pt-2 fs-5 fw-bold"><span>Total</span><span>{{ total|brl }}</span></div>
+      <p class="small text-secondary mb-0 mt-2">Um pedido é criado para cada fornecedor. O estoque é baixado automaticamente.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

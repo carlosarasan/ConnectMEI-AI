@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load static app %}
+{% block title %}Painel do fornecedor{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div><h1 class="h3 mb-0">Painel · {{ user.perfil.rotulo }}</h1><span class="text-secondary"><i class="bi bi-geo-alt"></i> {{ user.perfil.regiao }}</span></div>
+  <div class="d-flex gap-2"><a href="{% url 'catalogo:ofertas' %}" class="btn btn-success fw-semibold"><i class="bi bi-plus-lg"></i> Nova oferta</a>
+  <a href="{% url 'pedidos:recebidos' %}" class="btn btn-outline-primary">Pedidos recebidos</a></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card kpi p-3"><small class="text-secondary">Vendas (6 meses)</small><div class="valor">{{ faturamento|brl }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi ambar p-3"><small class="text-secondary">Pedidos novos</small><div class="valor">{{ por_status.novo }}</div><small class="text-secondary">{{ por_status.confirmado }} confirmados · {{ por_status.enviado }} enviados</small></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi verde p-3"><small class="text-secondary">Nota média</small><div class="valor">{% if stats.media %}{{ stats.media|decimal_br:1 }} <span class="estrelas fs-6">★</span>{% else %}—{% endif %}</div><small class="text-secondary">{{ stats.n }} avaliações verificadas</small></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi roxo p-3"><small class="text-secondary">Pedidos entregues</small><div class="valor">{{ por_status.entregue }}</div><small class="text-secondary">total geral {{ total_geral|brl }}</small></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card p-3 mb-3"><h2 class="h6">Vendas por mês</h2><canvas id="grafico" height="120" aria-label="Gráfico de vendas por mês" role="img"></canvas></div>
+    <div class="card p-3">
+      <h2 class="h6">Pedidos novos aguardando confirmação</h2>
+      {% for p in novos %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <div>#{{ p.pk }} · {{ p.comerciante.nome_negocio }} <span class="small text-secondary">{{ p.criado_em|date:"d/m H:i" }}</span></div>
+          <form method="post" action="{% url 'pedidos:avancar' p.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-success">Confirmar · {{ p.total|brl }}</button></form>
+        </div>
+      {% empty %}<p class="text-secondary small mb-0">Nenhum pedido novo.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3"><h2 class="h6">Produtos mais vendidos</h2>
+      {% for m in mais_vendidos %}<div class="d-flex justify-content-between small py-1"><span>{{ m.oferta__produto__nome }}</span><b>{{ m.qtd }} un · {{ m.n }} ped.</b></div>
+      {% empty %}<p class="small text-secondary mb-0">Sem vendas ainda.</p>{% endfor %}</div>
+    <div class="card p-3 mb-3"><h2 class="h6">Distribuição das notas</h2>
+      {% for n, q in distrib.items %}<div class="d-flex align-items-center gap-2 small"><span style="width:28px">{{ n }}★</span><div class="barra-score flex-grow-1"><div style="width: {% if stats.n %}{% widthratio q stats.n 100 %}{% else %}0{% endif %}%; background:#3A8F5C"></div></div><span style="width:20px">{{ q }}</span></div>{% endfor %}</div>
+    <div class="card p-3"><h2 class="h6">Últimas avaliações</h2>
+      {% for a in avaliacoes %}<div class="small py-1 border-bottom"><span class="estrelas">{{ a.nota|estrelas }}</span> {{ a.pedido.comerciante.nome_negocio }}<div class="text-secondary">{{ a.comentario }}</div></div>
+      {% empty %}<p class="small text-secondary mb-0">Sem avaliações.</p>{% endfor %}</div>
+  </div>
+</div>
+{{ grafico|json_script:"dados-grafico" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/chart/chart.umd.js' %}"></script>
+<script>
+  const d = JSON.parse(document.getElementById("dados-grafico").textContent);
+  new Chart(document.getElementById("grafico"), {
+    data: {
+      labels: d.labels,
+      datasets: [
+        { type: "bar", label: "Vendas (R$)", data: d.totais, backgroundColor: "#2E6DA4", borderRadius: 6, yAxisID: "y" },
+        { type: "line", label: "Pedidos", data: d.pedidos, borderColor: "#3A8F5C", backgroundColor: "#3A8F5C", tension: .3, yAxisID: "y1" },
+      ],
+    },
+    options: {
+      plugins: { tooltip: { callbacks: { label: (c) => c.dataset.yAxisID === "y" ? "R$ " + c.raw.toLocaleString("pt-BR", {minimumFractionDigits: 2}) : c.raw + " pedido(s)" } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: (v) => "R$ " + v.toLocaleString("pt-BR") } },
+                y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, ticks: { precision: 0 } } },
+    },
+  });
+</script>
+{% endblock %}

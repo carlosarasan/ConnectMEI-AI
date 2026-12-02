@@ -1,0 +1,11 @@
+{% load agente %}
+<div class="msg msg-{{ m.papel }}">
+  <div class="balao">
+    {% if m.papel == "agente" %}{{ m.texto|texto_agente }}{% else %}{{ m.texto|linebreaksbr }}{% endif %}
+    {% if m.tarefa_id %}<a href="#tarefa-{{ m.tarefa_id }}" class="btn btn-sm btn-ia mt-1"><i class="bi bi-arrow-up-right-square" aria-hidden="true"></i> Ver sugestão</a>{% endif %}
+    {% if m.meta.acoes %}<div class="d-flex flex-wrap gap-1 mt-1">{% for a in m.meta.acoes %}<button type="button" class="btn btn-sm btn-outline-secondary acao-chat" data-mensagem="{{ a.mensagem }}">{{ a.rotulo }}</button>{% endfor %}</div>{% endif %}
+  </div>
+  <div class="msg-meta">
+    {{ m.criado_em|date:"H:i" }}{% if m.papel == "agente" %}{% if m.meta.ferramentas %} · consultou {{ m.meta.ferramentas|nomes_ferramentas }}{% endif %}{% if m.meta.aviso %} · <span class="text-warning-emphasis">{{ m.meta.aviso }}</span>{% endif %}{% endif %}
+  </div>
+</div>

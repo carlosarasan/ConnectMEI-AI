@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Pedidos recebidos{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-inbox"></i> Pedidos recebidos</h1>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar por status">
+    <a href="?" class="btn btn-outline-primary {% if not status %}active{% endif %}">Todos</a>
+    {% for s, nome in STATUS %}<a href="?status={{ s }}" class="btn btn-outline-primary {% if status == s %}active{% endif %}">{{ nome }}</a>{% endfor %}
+  </div>
+</div>
+{% for p in pedidos %}
+<div class="card p-3 mb-2">
+  <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+    <div>
+      <div class="fw-bold">Pedido #{{ p.pk }} · {{ p.comerciante.nome_negocio }} {% include "pedidos/_status.html" %}</div>
+      <div class="small text-secondary">{{ p.criado_em|date:"d/m/Y H:i" }} · entregar em {{ p.comerciante.regiao }} ({{ p.distancia_km }} km) · {{ p.endereco_entrega }}</div>
+      <div class="small">{% for i in p.itens.all %}{{ i.quantidade }} × {{ i.oferta.produto }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+      {% if p.avaliacao %}<div class="small"><span class="estrelas">{{ p.avaliacao.nota|estrelas }}</span> {{ p.avaliacao.comentario }}</div>{% endif %}
+    </div>
+    <div class="text-end">
+      <div class="fw-bold fs-5">{{ p.total|brl }}</div>
+      <div class="d-flex gap-1 justify-content-end mt-1">
+      {% if p.proximo_status %}
+        <form method="post" action="{% url 'pedidos:avancar' p.pk %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn btn-sm btn-success fw-semibold">
+            {% if p.status == "novo" %}<i class="bi bi-check2"></i> Confirmar{% elif p.status == "confirmado" %}<i class="bi bi-truck"></i> Marcar como enviado{% else %}<i class="bi bi-box-seam"></i> Marcar como entregue{% endif %}
+          </button>
+        </form>
+      {% endif %}
+      {% if p.status == "novo" %}
+        <form method="post" action="{% url 'pedidos:avancar' p.pk %}" onsubmit="return confirm('Recusar o pedido #{{ p.pk }}?')">{% csrf_token %}
+          <input type="hidden" name="acao" value="recusar"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn btn-sm btn-outline-danger">Recusar</button></form>
+      {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="card p-5 text-center text-secondary">Nenhum pedido {% if status %}com este status{% else %}recebido ainda{% endif %}.</div>
+{% endfor %}
+{% endblock %}

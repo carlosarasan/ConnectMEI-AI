@@ -1,0 +1,19 @@
+{% load app %}
+{% for a in alertas %}
+<div class="faixa-ia p-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+  <div>
+    <span class="selo selo-ia me-1"><i class="bi bi-stars"></i> Previsão de reposição · IA</span>
+    <b>Seu estoque de {{ a.produto|lower }}</b> deve acabar perto de <b>{{ a.prevista|date:"d/m" }}</b>
+    <span class="small">({% if a.faixa.0 != a.faixa.1 %}entre {{ a.faixa.0|date:"d/m" }} e {{ a.faixa.1|date:"d/m" }} · {% else %}variação &lt; 1 dia · {% endif %}confiança <b class="confianca-{{ a.confianca }}">{{ a.confianca }}</b>)</span>.
+    {% if a.atrasado %}O prazo ideal para pedir era {{ a.pedir_ate|date:"d/m" }} — peça hoje.{% else %}Peça até <b>{{ a.pedir_ate|date:"d/m" }}</b>.{% endif %}
+    Quantidade sugerida: <b>{{ a.quantidade_sugerida }} un</b>.
+    <div class="small mt-1 opacity-75">Por que este alerta? Você consome cerca de {{ a.taxa|decimal_br:1 }} un/dia (pelas suas últimas {{ a.datas|length }} compras); o fornecedor habitual ({{ a.fornecedor.nome_negocio }}) leva {{ a.prazo_total }} dia{{ a.prazo_total|pluralize }} para entregar (produção + transporte){% if a.margem %} e somamos {{ a.margem }} dia{{ a.margem|pluralize }} de margem pela incerteza{% endif %}.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'agente:painel' %}" class="btn btn-ia btn-sm fw-semibold"><i class="bi bi-robot" aria-hidden="true"></i> Ver sugestão do agente</a>
+    <form method="post" action="{% url 'pedidos:comprar_de_novo' a.ultimo_pedido.pk %}">{% csrf_token %}
+      <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Repetir último pedido</button>
+    </form>
+  </div>
+</div>
+{% endfor %}

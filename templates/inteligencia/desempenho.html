@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load app %}
+{% block title %}Desempenho da IA{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h1 class="h3 mb-1"><i class="bi bi-cpu texto-ia"></i> Desempenho da IA</h1>
+  <p class="text-secondary mb-0">O que cada modelo aprendeu com as compras e quanto ele acerta em dados que <b>não viu</b> no treino.
+    Tudo roda localmente, sem internet, e é retreinado sozinho sempre que entra uma compra, entrega ou avaliação.</p>
+</div>
+
+<!-- 1. Modelo de escolha -->
+<section class="card p-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-2">
+    <h2 class="h5 mb-1">1 · Modelo de escolha: quanto cada loja valoriza preço, prazo, distância e nota</h2>
+    <span class="selo selo-ia">alimenta o perfil "Personalizado (IA)" da busca</span>
+  </div>
+  <p class="small text-secondary">
+    <b>Dado de treino:</b> em cada compra o sistema grava todas as alternativas que a loja tinha (o mesmo resultado da busca) e qual ela escolheu —
+    {{ n_conjuntos }} decisões e {{ n_alternativas }} alternativas até agora (auditáveis no Admin, em "Conjuntos de escolha").<br>
+    <b>Modelo:</b> logit condicional (McFadden): P(escolher j) = e<sup>w·x<sub>j</sub></sup> ÷ Σ<sub>i</sub> e<sup>w·x<sub>i</sub></sup>, onde x são as mesmas 4 componentes do score.
+    Os pesos w são estimados por máxima verossimilhança (Newton-Raphson) com regularização hierárquica:
+    um modelo global com todas as lojas (prior = perfil Padrão × {{ params.temperatura }}, λ = {{ params.lambda_global }})
+    e um modelo por loja puxado para o global (λ = {{ params.lambda_loja }}). Loja com poucas compras herda o comportamento geral; com muitas, prevalecem os dados dela.
+  </p>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <h3 class="h6">Acurácia em validação deixa-um-fora ({{ loo.n }} compras)</h3>
+      <p class="small text-secondary mb-2">Para cada compra: treina sem ela e tenta adivinhar qual fornecedor a loja escolheu.</p>
+      {% for nome, v, eh_ia in acuracias %}
+        <div class="d-flex align-items-center gap-2 small mb-1 {% if eh_ia %}fw-bold texto-ia{% endif %}">
+          <span style="width:190px">{{ nome }}</span>
+          <div class="barra-score flex-grow-1 {% if eh_ia %}metrica-ia{% endif %}"><div style="width: {{ v|pct }}%; {% if not eh_ia %}background:#9fb0c3{% endif %}"></div></div>
+          <span style="width:44px" class="text-end">{{ v|pct }}%</span>
+        </div>
+      {% endfor %}
+      <p class="small text-secondary mt-2 mb-0">Log-loss médio (menor é melhor): modelo {{ loo.logloss_ia|decimal_br }} × sem aprendizado {{ loo.logloss_padrao|decimal_br }}.</p>
+    </div>
+    <div class="col-lg-7">
+      <h3 class="h6">Pesos aprendidos por loja</h3>
+      <div class="table-responsive"><table class="table table-sm small align-middle mb-1">
+        <thead><tr><th>Loja</th><th>Compras</th><th>Preço</th><th>Prazo</th><th>Nota</th><th>Distância</th><th>Regra RF17</th></tr></thead>
+        <tbody>
+        {% for l in lojas %}
+          <tr>
+            <td>{{ l.perfil.nome_negocio }}</td>
+            <td>{{ l.info.n }}{% if l.info.fonte == "global" %} <span class="selo selo-grafo" title="poucas compras: usa o modelo global">global</span>{% endif %}</td>
+            <td>{{ l.info.por_atributo.preco|pct }}%</td>
+            <td>{{ l.info.por_atributo.prazo|pct }}%</td>
+            <td>{{ l.info.por_atributo.nota|pct }}%</td>
+            <td>{{ l.info.por_atributo.distancia|pct }}%</td>
+            <td>{{ l.regra }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <p class="small text-secondary mb-0">Modelo global: {% for nome, pct in pesos_globais %}{{ nome }} {{ pct }}%{% if not forloop.last %} · {% endif %}{% endfor %}.
+        Utilidades brutas: {% for nome, u in utilidades_globais %}{{ nome }} {{ u|decimal_br:2 }}{% if not forloop.last %} · {% endif %}{% endfor %}.
+        Uma utilidade negativa (ex.: distância) significa que, mantidos os demais fatores, as lojas não pagaram por proximidade; no score ela vira peso 0.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Recomendação -->
+<section class="card p-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-2">
+    <h2 class="h5 mb-1">2 · Recomendação de fornecedores: PageRank personalizado no grafo</h2>
+    <span class="selo selo-ia">cartão "Lojas parecidas com a sua também compram de…"</span>
+  </div>
+  <p class="small text-secondary">
+    Um passeio aleatório parte da loja e anda pelo grafo Comprador–Fornecedor–Produto, continuando a andar com probabilidade α = {{ params.alfa|decimal_br:2 }} e voltando à loja com probabilidade 1 − α.
+    Arestas <i>comprou de</i> pesam nº de pedidos × nota/5; arestas <i>oferece</i> pesam {{ params.peso_oferece|decimal_br:2 }} (ligam fornecedores substitutos e resolvem a partida a frio).
+    O score de cada fornecedor ainda não usado é a probabilidade estacionária ÷ grau<sup>{{ params.beta|decimal_br:1 }}</sup> (desconto de popularidade).
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <h3 class="h6">Hit@{{ rec.k }} em validação deixa-um-fora ({{ rec.n }} compras escondidas)</h3>
+      <p class="small text-secondary mb-2">Esconde uma relação loja→fornecedor e verifica se ele volta entre as {{ rec.k }} primeiras sugestões.</p>
+      <div class="d-flex align-items-center gap-2 small mb-1 fw-bold texto-ia"><span style="width:220px">PageRank personalizado (IA)</span><div class="barra-score flex-grow-1 metrica-ia"><div style="width: {{ rec.hit.ppr|pct }}%"></div></div><span style="width:44px" class="text-end">{{ rec.hit.ppr|pct }}%</span></div>
+      <div class="d-flex align-items-center gap-2 small mb-1"><span style="width:220px">Popularidade (mais vendidos)</span><div class="barra-score flex-grow-1"><div style="width: {{ rec.hit.popularidade|pct }}%; background:#9fb0c3"></div></div><span style="width:44px" class="text-end">{{ rec.hit.popularidade|pct }}%</span></div>
+      <div class="d-flex align-items-center gap-2 small mb-1"><span style="width:220px">Jaccard ≥ 0,3 (versão do plano)</span><div class="barra-score flex-grow-1"><div style="width: {{ rec.hit.jaccard|pct }}%; background:#9fb0c3"></div></div><span style="width:44px" class="text-end">{{ rec.hit.jaccard|pct }}%</span></div>
+    </div>
+    <div class="col-lg-6 small">
+      <div class="faixa-aviso p-3">
+        <b>Leitura honesta:</b> com só 6 lojas, uma compra a mais ou a menos muda o resultado em ~6 pontos; PageRank e popularidade estão empatados dentro dessa margem.
+        A vantagem do PageRank é qualitativa: recomenda fornecedores que a popularidade nunca mostraria (novos, de nicho, de outra região) e explica o caminho no grafo.
+        O Jaccard com limiar 0,3 quase nunca encontra lojas parecidas o bastante com tão poucos dados — por isso foi substituído.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Reposição -->
+<section class="card p-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-2">
+    <h2 class="h5 mb-1">3 · Previsão de reposição: taxa de consumo com incerteza</h2>
+    <span class="selo selo-ia">faixa roxa "Previsão de reposição"</span>
+  </div>
+  <p class="small text-secondary">
+    Cada compra cobre o período até a seguinte: taxa = quantidade ÷ dias. A taxa atual é uma média móvel exponencial (compras recentes pesam mais).
+    Fim do estoque = última compra + quantidade ÷ taxa. A incerteza vem do desvio dos erros passados do próprio modelo: define a confiança,
+    a faixa de datas e uma margem de segurança no "pedir até". Também sugere a quantidade do próximo pedido.
+  </p>
+  <h3 class="h6">Backtest: prever cada compra só com as anteriores ({{ rep.n }} previsões)</h3>
+  {% if rep.n %}
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card kpi roxo p-3"><small class="text-secondary">Erro médio – taxa de consumo (IA)</small><div class="valor">{{ rep.mae_v2|decimal_br:1 }} dias</div></div>
+      <div class="card kpi p-3 mt-2"><small class="text-secondary">Erro médio – intervalo médio (versão do plano)</small><div class="valor">{{ rep.mae_v1|decimal_br:1 }} dias</div></div>
+    </div>
+    <div class="col-md-8"><div class="table-responsive"><table class="table table-sm small mb-0">
+      <thead><tr><th>Loja</th><th>Produto</th><th>Compra real</th><th>Intervalo médio</th><th>Taxa de consumo</th></tr></thead>
+      <tbody>{% for c in rep.casos %}<tr><td>{{ c.loja }}</td><td>{{ c.produto }}</td><td>{{ c.real|date:"d/m/Y" }}</td>
+        <td>{{ c.v1|date:"d/m" }} ({{ c.erro_v1 }} d)</td><td class="fw-semibold texto-ia">{{ c.v2|date:"d/m" }} ({{ c.erro_v2 }} d)</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="small text-secondary mt-1 mb-0">A versão do plano erra quando a loja muda a quantidade comprada (ex.: Loja C comprou 300, 200, 300 un): o intervalo muda, mas o consumo diário não.</p></div>
+  </div>
+  {% else %}<p class="small text-secondary">Ainda não há séries com 4 ou mais compras do mesmo produto.</p>{% endif %}
+</section>
+
+<p class="small text-secondary"><i class="bi bi-shield-check"></i> A IA nunca altera o ranking por pagamento, sempre mostra o motivo e pode ser desfeita: o comerciante troca de perfil com um clique.</p>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-4">
+    <div class="card p-4">
+      <h1 class="h4 mb-3">Entrar</h1>
+      {% if form.errors %}<div class="alert alert-danger">Usuário ou senha incorretos.</div>{% endif %}
+      <form method="post">{% csrf_token %}
+        <div class="mb-3"><label class="form-label" for="id_username">Usuário</label>{{ form.username }}</div>
+        <div class="mb-3"><label class="form-label" for="id_password">Senha</label>{{ form.password }}</div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-primary w-100">Entrar</button>
+      </form>
+      <p class="mt-3 mb-0 small text-center">Ainda não tem conta? <a href="{% url 'contas:cadastro' %}">Cadastre-se</a></p>
+    </div>
+    <div class="card p-3 mt-3 small">
+      <b class="titulo">Contas de demonstração</b>
+      <span class="text-secondary">Senha de todas: <code>demo1234</code></span>
+      <div class="mt-1">Comerciante: <code>ana</code> (Loja da Ana) · <code>lojab</code>…<code>lojaf</code></div>
+      <div>Fornecedor: <code>f1</code> (Confecções Norte) … <code>f8</code></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Criar conta{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h1 class="h4 mb-3">Criar conta</h1>
+      <form method="post" novalidate>{% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <fieldset class="mb-3">
+          <legend class="form-label">Eu sou</legend>
+          <div class="row g-2">
+            {% for radio in form.tipo %}
+            <div class="col-6 tipo-opcao">
+              {{ radio.tag }}
+              <label for="{{ radio.id_for_label }}">
+                {% if radio.data.value == "comerciante" %}<i class="bi bi-shop fs-4 text-primary"></i><br><b>Comerciante</b><br><small class="text-secondary">Quero comprar de fornecedores</small>
+                {% else %}<i class="bi bi-truck fs-4 text-success"></i><br><b>Fornecedor</b><br><small class="text-secondary">Quero vender para lojas</small>{% endif %}
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          {% for e in form.tipo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </fieldset>
+        <div class="row g-3">
+          {% for field in form %}{% if field.name != "tipo" %}
+          <div class="col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+          {% endif %}{% endfor %}
+        </div>
+        <button class="btn btn-primary mt-4 w-100">Criar conta</button>
+      </form>
+      <p class="mt-3 mb-0 small text-center">Já tem conta? <a href="{% url 'contas:login' %}">Entrar</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
